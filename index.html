@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Search Volume Checker</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#111b2d;--line:#25334a;--muted:#97a7bd;--text:#edf3fc;--accent:#69e0bd;--blue:#8eb8ff;--red:#ff9e9e}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -25%,#1e3555 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    main{max-width:1050px;margin:0 auto;padding:54px 24px 80px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.hero{max-width:680px;margin-bottom:32px}h1{font-size:clamp(34px,6vw,52px);line-height:1.08;letter-spacing:-.045em;margin:12px 0}p{color:var(--muted);margin:8px 0}.card{background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:16px;padding:24px;margin-top:18px;box-shadow:0 18px 50px #0002}.card h2{font-size:16px;margin:0 0 5px}.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.input-row{display:flex;gap:10px;margin-top:18px}.input-row input{flex:1;min-width:220px}.field,button,.file-label{font:inherit;border-radius:9px}.field{width:100%;background:#0b1423;border:1px solid #33425a;color:var(--text);padding:12px 14px;outline:none}.field:focus{border-color:var(--accent);box-shadow:0 0 0 3px #69e0bd22}button,.file-label{border:0;background:var(--accent);color:#08241d;padding:11px 16px;font-weight:750;cursor:pointer;white-space:nowrap}button:hover,.file-label:hover{filter:brightness(1.08)}button.secondary,.file-label{background:#1b2a40;color:var(--text);border:1px solid #33425a}.subtle{font-size:13px}.drop{margin-top:15px;padding:20px;border:1px dashed #3b506d;border-radius:11px;text-align:center;background:#0d1726}.drop.drag{border-color:var(--accent);background:#10241f}.drop input{display:none}.error{color:var(--red);margin-top:10px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}.stat{background:#0d1726;border:1px solid var(--line);padding:16px;border-radius:12px}.stat strong{display:block;font-size:23px;margin-top:4px}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;min-width:580px;text-align:left}th,td{padding:12px 14px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:#0d1726}tr:last-child td{border-bottom:0}.volume{font-weight:750;color:var(--accent)}.empty{text-align:center;padding:24px;color:var(--muted)}.badge{font-size:12px;color:var(--blue);background:#1b2a40;border-radius:999px;padding:4px 9px}.results-head{margin:28px 0 12px}.right-actions{display:flex;gap:8px}.hidden{display:none!important}.footer{margin-top:28px;color:var(--muted);font-size:13px}.footer a{color:var(--blue)}
+    @media(max-width:600px){main{padding:36px 16px 56px}.card{padding:18px}.input-row{flex-direction:column}.input-row button{width:100%}.stats{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Keyword research · simple & private</div>
+    <h1>Search volume,<br>without the guesswork.</h1>
+    <p>Check monthly search estimates for your keywords using a Keyword Planner CSV export. Your data stays in this browser.</p>
+  </header>
+  <section class="card" aria-labelledby="input-title">
+    <h2 id="input-title">Check keywords</h2>
+    <p class="subtle">Enter one or more keywords (separated by commas or new lines), or import a CSV containing keyword and monthly search volume columns.</p>
+    <div class="input-row"><input class="field" id="keywords" aria-label="Keywords to check" placeholder="e.g. running shoes, trail shoes"><button id="check">Check volume</button></div>
+    <div class="drop" id="drop">
+      <label class="file-label" for="csv-file">Choose CSV file</label>
+      <input id="csv-file" type="file" accept=".csv,text/csv">
+      <p class="subtle" style="margin-bottom:0">or drag and drop it here · Google Ads Keyword Planner CSV supported</p>
+    </div>
+    <div class="error hidden" id="error" role="alert"></div>
+  </section>
+  <section id="results" class="hidden" aria-live="polite">
+    <div class="stats">
+      <div class="stat"><span class="subtle">Keywords shown</span><strong id="count">0</strong></div>
+      <div class="stat"><span class="subtle">Combined monthly searches</span><strong id="total">0</strong></div>
+      <div class="stat"><span class="subtle">Average monthly searches</span><strong id="average">0</strong></div>
+    </div>
+    <div class="row results-head"><div><h2 style="margin:0">Results</h2><p class="subtle" id="source" style="margin:3px 0 0"></p></div><div class="right-actions"><button class="secondary" id="download">Export results</button><button class="secondary" id="clear">Clear</button></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Keyword</th><th>Avg. monthly searches</th><th>Competition</th><th>Top of page bid</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+  <p class="footer">Search volume estimates come from the CSV you provide; this tool does not invent or fetch live data. <span class="badge">No account or API key needed</span></p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let records = [];
+  const number = value => {
+    if (value == null || value === '') return null;
+    const cleaned = String(value).replace(/[\s,]/g, '').replace(/[^\d.-]/g, '');
+    const parsed = Number(cleaned);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const fmt = value => new Intl.NumberFormat(undefined, {maximumFractionDigits:0}).format(value);
+  const norm = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g,' ');
+  function parseCSV(text) {
+    const rows=[]; let row=[], cell='', quoted=false;
+    for (let i=0;i<text.length;i++) {
+      const c=text[i];
+      if (quoted) { if(c==='"' && text[i+1]==='"'){cell+='"';i++;} else if(c==='"') quoted=false; else cell+=c; }
+      else if(c==='"') quoted=true;
+      else if(c===','){row.push(cell);cell='';}
+      else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}
+      else if(c!=='\r') cell+=c;
+    }
+    if(cell.length || row.length){row.push(cell);rows.push(row);}
+    return rows.filter(r=>r.some(v=>String(v).trim()));
+  }
+  function headerIndex(headers, candidates) { return headers.findIndex(h => candidates.some(c => norm(h)===c || norm(h).includes(c))); }
+  function importCSV(text) {
+    const rows=parseCSV(text);
+    if(rows.length<2) throw Error('The CSV looks empty or has no data rows.');
+    let headerRow=0;
+    if(rows[0].length===1 && rows[0][0].includes(';')) rows[0]=rows[0][0].split(';');
+    const headers=rows[headerRow];
+    const keywordCol=headerIndex(headers,['keyword','search term','query']);
+    const volumeCol=headerIndex(headers,['avg. monthly searches','average monthly searches','monthly searches','search volume','volume']);
+    if(keywordCol<0 || volumeCol<0) throw Error('Could not find keyword and monthly search volume columns. Include headers such as “Keyword” and “Avg. monthly searches”.');
+    const competitionCol=headerIndex(headers,['competition']);
+    const bidCol=headerIndex(headers,['top of page bid (high range)','top of page bid','high bid']);
+    records=rows.slice(1).map(r=>({keyword:(r[keywordCol]||'').trim(), volume:number(r[volumeCol]), competition:competitionCol>=0?(r[competitionCol]||'').trim():'—', bid:bidCol>=0?(r[bidCol]||'').trim():'—'})).filter(r=>r.keyword);
+    if(!records.length) throw Error('No keyword rows were found in this CSV.');
+    $('source').textContent=`Loaded ${records.length} keyword${records.length===1?'':'s'} from CSV`;
+    render();
+  }
+  function render() {
+    const requested=$('keywords').value.split(/[\n,]+/).map(s=>norm(s)).filter(Boolean);
+    const matches=requested.length ? records.filter(r=>requested.includes(norm(r.keyword))) : records;
+    const unique=[...new Map(matches.map(r=>[norm(r.keyword),r])).values()];
+    $('results').classList.remove('hidden');
+    const known=unique.filter(r=>r.volume!==null);
+    const total=known.reduce((sum,r)=>sum+r.volume,0);
+    $('count').textContent=fmt(unique.length);
+    $('total').textContent=known.length?fmt(total):'—';
+    $('average').textContent=known.length?fmt(total/known.length):'—';
+    $('tbody').innerHTML=unique.length?unique.map(r=>`<tr><td>${escapeHTML(r.keyword)}</td><td class="volume">${r.volume===null?'Not provided':fmt(r.volume)}</td><td>${escapeHTML(r.competition||'—')}</td><td>${escapeHTML(r.bid||'—')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No matching keywords found in the imported CSV.</td></tr>';
+  }
+  function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function showError(message){$('error').textContent=message;$('error').classList.remove('hidden');}
+  function loadFile(file){$('error').classList.add('hidden');if(!file)return;if(!/\.csv$/i.test(file.name)&&file.type!=='text/csv'){showError('Please choose a CSV file.');return;}const reader=new FileReader();reader.onload=()=>{try{importCSV(String(reader.result));}catch(e){showError(e.message);}};reader.onerror=()=>showError('Could not read that file. Please try again.');reader.readAsText(file);}
+  $('check').addEventListener('click',()=>{if(!records.length){showError('Import a Keyword Planner CSV first. Search volume needs a data source; this tool does not make up estimates.');return;}$('error').classList.add('hidden');render();});
+  $('keywords').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('check').click();}});
+  $('csv-file').addEventListener('change',e=>loadFile(e.target.files[0]));
+  const drop=$('drop');['dragenter','dragover'].forEach(evt=>drop.addEventListener(evt,e=>{e.preventDefault();drop.classList.add('drag');}));['dragleave','drop'].forEach(evt=>drop.addEventListener(evt,e=>{e.preventDefault();drop.classList.remove('drag');}));drop.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+  $('clear').addEventListener('click',()=>{records=[];$('keywords').value='';$('csv-file').value='';$('results').classList.add('hidden');$('error').classList.add('hidden');});
+  $('download').addEventListener('click',()=>{const rows=[['Keyword','Avg. monthly searches','Competition','Top of page bid'],...Array.from($('tbody').rows).filter(r=>r.cells.length===4&&!r.cells[0].classList.contains('empty')).map(r=>Array.from(r.cells).map(c=>c.textContent))];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='search-volume-results.csv';a.click();URL.revokeObjectURL(a.href);});
+})();
+</script>
+</body>
+</html>
