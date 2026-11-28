@@ -1,0 +1,9 @@
+{
+  "name": "search-volume-checker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser interface and server-side Google Ads API proxy for keyword search volume estimates",
+  "engines": {
+    "node": ">=20"
+  }
+}
